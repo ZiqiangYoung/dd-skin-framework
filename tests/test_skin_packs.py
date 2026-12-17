@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check native and Win32 pack loading and the workspace ZIMIK manifests."""
+"""Check native and Win32 pack loading and the ZIMIK manifests."""
 
 import os
 from pathlib import Path

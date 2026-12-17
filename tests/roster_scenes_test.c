@@ -1,5 +1,5 @@
 // Exercise the hero roster and scenes under Proton with the local winmm.dll attached.
-// 1. All 18 real workspace ZIMIK-SKIN-* packs loaded simultaneously (including DLC).
+// 1. All 18 ZIMIK-SKIN-* packs loaded simultaneously (including DLC).
 // 2. Same-class 3-skeleton coexistence (Vanilla + ZIMIK + synthetic 2nd pack).
 // 3. RaidResults::SetupDeadHero end-to-end (missing/valid/broken dead.skel, stock, nested).
 // 4. PrisonerCurio::SetupHero end-to-end (custom, broken/failed idle.skel, OOB, stock).
@@ -468,7 +468,7 @@ static pack_cache *equip(actor *a, class_fixture *c, int index, const char *pack
     return s;
 }
 
-// --- Area 1: All 18 real workspace ZIMIK-SKIN-* packs simultaneously ---
+// --- Area 1: All 18 ZIMIK-SKIN-* packs simultaneously ---
 static void check_all_18_zimik(void)
 {
     FIELD(&ui_nil, DD_ABI_UI_NODE_IS_NIL, uint8_t) = 1;

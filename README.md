@@ -33,7 +33,7 @@ python3 install.py --status
 
 ### 使用皮肤 MOD
 
-可将标准结构的皮肤 MOD 直接放入游戏的 `mods/` 目录，也可用 `dd-mod-workspace` 仓库的 `install-mods.sh` 安装，或通过 Steam 创意工坊订阅。无需维护独立的皮肤目录或执行额外的链接命令。
+可将标准结构的皮肤 MOD 直接放入游戏的 `mods/` 目录，也可通过 Steam 创意工坊订阅。
 
 在游戏的 MOD 管理页面，可按战役启用或停用皮肤 MOD，并调整加载顺序。进入战役后，用英雄面板原有的换肤按钮选择皮肤。
 
