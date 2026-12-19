@@ -19,17 +19,19 @@ DD Skin Framework 是 Linux / Steam Deck 上《暗黑地牢》的可选运行时
 
 ### 安装框架
 
-退出游戏和模组管理器，在 `dd-skin-framework` 仓库根目录执行以下命令。默认使用 Steam 版，NoSteam 版在每条 `install.py` 命令后加 `--nosteam`。
+退出游戏和模组管理器，在 `dd-skin-framework` 仓库根目录构建、安装并检查状态。
 
 ```bash
-bash build.sh
-python3 install.py
-python3 install.py --status
+./build.sh
+./ddsfctl install
+./ddsfctl status
 ```
 
-- 重新构建后，再次运行安装命令即可更新代理。
+- 重新构建后，再次运行 `./ddsfctl install` 即可更新代理。
+- 默认使用 Steam 版。NoSteam 版在每条子命令后加 `--nosteam`，例如 `./ddsfctl install --nosteam`。
 - 非默认位置用 `--game-dir PATH` 指定游戏根目录，用 `--prefix PATH` 指定 Proton 的 `pfx` 目录。
-- 安装或卸载时加 `--dry-run` 可只读预演。
+- 安装或卸载时加 `--dry-run` 可只读预演，例如 `./ddsfctl uninstall --dry-run`。
+- 直接运行 `./ddsfctl` 查看命令列表，用 `./ddsfctl install --help` 查看安装选项。
 
 ### 使用皮肤 MOD
 
@@ -42,7 +44,7 @@ python3 install.py --status
 退出游戏后执行以下命令，无需先将英雄换回原版皮肤。卸载会恢复原来的 WINMM 加载设置，保留已安装的 MOD。
 
 ```bash
-python3 install.py --uninstall
+./ddsfctl uninstall
 ```
 
 ## 皮肤 MOD 结构与兼容性
@@ -75,8 +77,8 @@ python3 install.py --uninstall
 
 ## 构建与测试
 
-- `bash build.sh` 构建代理。
-- `bash build.sh --test` 同时构建测试程序，仅运行纯离线原生测试，无需外部皮肤包。
+- `./build.sh` 构建代理。
+- `./build.sh --test` 同时构建测试程序，仅运行纯离线原生测试，无需外部皮肤包。
 - `python3 tests/run_tests.py` 运行完整集成测试。
 - `python3 tests/run_tests.py --list` 列出可用的功能套件。
 - `python3 tests/run_tests.py <suite>` 运行指定套件，将 `<suite>` 替换为列表中的名称。

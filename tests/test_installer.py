@@ -15,6 +15,9 @@ from helpers import (BUILD, DEFAULT_GAME, DEFAULT_PREFIX, OVERRIDE, OVERRIDE_KEY
                      WineRegistry, execute, isolated_proton, saved_override, snapshot)
 
 
+CLI = ROOT / "ddsfctl"
+
+
 def setUpModule():
     helpers.ensure_test_build()
 
@@ -99,18 +102,30 @@ class InstallerTests(unittest.TestCase):
         row = "" if value is None else '"winmm"=' + json.dumps(value) + "\n"
         self.registry.write_text(self.HEADER + row)
 
-    def install(self, *args, fail=False, error=""):
-        return execute(sys.executable, ROOT / "install.py", "--game-dir", self.game,
+    def cli(self, command, *args, fail=False, error=""):
+        return execute(CLI, command, "--game-dir", self.game,
                        "--prefix", self.prefix, *args, fail=fail, env=dict(os.environ, MOCK_ERROR=error))
 
     def state(self):
         return snapshot((self.target, self.other, self.registry, self.manifest))
 
+    def test_no_command_shows_help_without_installing(self):
+        before = self.state()
+        env = dict(os.environ, DD_SKIN_GAME_DIR=str(self.game), DD_SKIN_PREFIX=str(self.prefix))
+        self.assertEqual(execute(CLI, env=env), execute(CLI, "--help", env=env))
+        self.assertEqual(self.state(), before)
+
+    def test_reject_conflicting_arguments(self):
+        before = self.state()
+        self.assertIn("uninstall", self.cli("install", "uninstall", fail=True))
+        self.assertIn("--dry-run", self.cli("status", "--dry-run", fail=True))
+        self.assertEqual(self.state(), before)
+
     def test_reject_removed_pack_options(self):
         before = self.state()
         for option in ("--link-pack", "--unlink-pack"):
             with self.subTest(option=option):
-                error = self.install(option, "example", fail=True)
+                error = self.cli("install", option, "example", fail=True)
                 self.assertIn(f"unrecognized arguments: {option} example", error)
                 self.assertEqual(self.state(), before)
 
@@ -120,9 +135,9 @@ class InstallerTests(unittest.TestCase):
             if present:
                 # Make any attempt to open or enumerate the old directory fail.
                 legacy.mkdir(mode=0)
-            for args in (("--status",), (), ("--status",), ("--uninstall",)):
-                with self.subTest(present=present, args=args):
-                    report = self.install(*args)
+            for command in ("status", "install", "status", "uninstall"):
+                with self.subTest(present=present, command=command):
+                    report = self.cli(command)
                     self.assertNotIn(legacy.name, report)
                     self.assertNotIn("皮肤包", report)
                     self.assertEqual(legacy.exists(), present)
@@ -131,10 +146,10 @@ class InstallerTests(unittest.TestCase):
         self.set_override("builtin, native")
         original = self.registry.read_bytes()
         before = self.state()
-        self.assertIn("未安装", self.install("--status"))
-        self.assertIn("只读预演", self.install("--dry-run"))
+        self.assertIn("未安装", self.cli("status"))
+        self.assertIn("只读预演", self.cli("install", "--dry-run"))
         self.assertEqual(self.state(), before)
-        self.install()
+        self.cli("install")
         dll = (BUILD / "winmm.dll").read_bytes()
         self.assertEqual(self.target.read_bytes(), dll)
         self.assertEqual(json.loads(self.manifest.read_text()), {
@@ -143,31 +158,31 @@ class InstallerTests(unittest.TestCase):
         })
         self.assertEqual(saved_override(self.prefix), OVERRIDE)
         installed = self.state()
-        self.assertIn("已安装", self.install("--status"))
-        self.install()
-        self.assertIn("builtin, native", self.install("--dry-run", "--uninstall"))
+        self.assertIn("已安装", self.cli("status"))
+        self.assertIn("已更新", self.cli("install"))
+        self.assertIn("builtin, native", self.cli("uninstall", "--dry-run"))
         self.assertEqual(self.state(), installed)
         self.target.write_bytes(b"foreign replacement")
         foreign = self.state()
-        for args in ((), ("--uninstall",)):
-            self.assertIn("SHA-256", self.install(*args, fail=True))
+        for command in ("install", "uninstall"):
+            self.assertIn("SHA-256", self.cli(command, fail=True))
             self.assertEqual(self.state(), foreign)
         self.target.write_bytes(dll)
-        self.install("--uninstall")
+        self.cli("uninstall")
         self.assertFalse(self.target.exists())
         self.assertFalse(self.manifest.exists())
         self.assertEqual(self.registry.read_bytes(), original)
 
     def test_nosteam_missing_override_and_wrong_target(self):
-        self.install("--nosteam")
+        self.cli("install", "--nosteam")
         self.assertTrue(self.other.is_file())
         self.assertFalse(self.target.exists())
         self.assertIsNone(json.loads(self.manifest.read_text())["previous_override"])
         before = self.state()
-        for args in ((), ("--uninstall",)):
-            self.assertIn("其他目标", self.install(*args, fail=True))
+        for command in ("install", "uninstall"):
+            self.assertIn("其他目标", self.cli(command, fail=True))
         self.assertEqual(self.state(), before)
-        self.install("--nosteam", "--uninstall")
+        self.cli("uninstall", "--nosteam")
         self.assertFalse(self.other.exists())
         self.assertFalse(self.manifest.exists())
         self.assertEqual(self.registry.read_text(), self.HEADER)
@@ -175,59 +190,59 @@ class InstallerTests(unittest.TestCase):
     def test_empty_override_is_distinct_from_missing(self):
         self.set_override("")
         original = self.registry.read_text()
-        self.install()
-        self.install("--uninstall")
+        self.cli("install")
+        self.cli("uninstall")
         self.assertEqual(self.registry.read_text(), original)
 
     def test_unowned_dll_case_collision_and_symlink(self):
         self.target.write_bytes(b"foreign")
-        for args in ((), ("--uninstall",), ("--dry-run",)):
-            self.assertIn("不属于", self.install(*args, fail=True))
+        for args in (("install",), ("uninstall",), ("install", "--dry-run")):
+            self.assertIn("不属于", self.cli(*args, fail=True))
         upper = self.target.with_name("WINMM.DLL")
         self.target.rename(upper)
-        self.assertIn("大小写", self.install(fail=True))
+        self.assertIn("大小写", self.cli("install", fail=True))
         upper.rename(self.other)
         self.target.symlink_to(self.other)
-        self.assertIn("符号链接", self.install("--uninstall", fail=True))
+        self.assertIn("符号链接", self.cli("uninstall", fail=True))
         self.assertTrue(self.target.is_symlink())
         self.assertEqual(self.other.read_bytes(), b"foreign")
         self.assertFalse(self.manifest.exists())
 
     def test_external_override_change(self):
-        self.install()
+        self.cli("install")
         self.set_override("builtin")
         before = self.state()
-        for args in ((), ("--uninstall",)):
-            self.assertIn("其他程序修改", self.install(*args, fail=True))
+        for command in ("install", "uninstall"):
+            self.assertIn("其他程序修改", self.cli(command, fail=True))
         self.assertEqual(self.state(), before)
 
     def test_registry_errors_and_rollback(self):
         self.set_override("native")
         original = self.registry.read_bytes()
         for error in ("query", "after_add"):
-            self.assertIn("reg.exe", self.install(fail=True, error=error))
+            self.assertIn("reg.exe", self.cli("install", fail=True, error=error))
             self.assertEqual(self.registry.read_bytes(), original)
             self.assertFalse(self.manifest.parent.exists())
             self.assertFalse(self.target.exists())
 
     def test_uninstall_failure_keeps_recovery_state(self):
-        self.install()
+        self.cli("install")
         manifest = self.manifest.read_bytes()
         dll = self.target.read_bytes()
-        self.assertIn("reg.exe delete", self.install("--uninstall", error="after_delete", fail=True))
+        self.assertIn("reg.exe delete", self.cli("uninstall", error="after_delete", fail=True))
         self.assertEqual(self.manifest.read_bytes(), manifest)
         self.assertEqual(self.target.read_bytes(), dll)
         self.assertEqual(saved_override(self.prefix), OVERRIDE)
-        self.install("--uninstall")
+        self.cli("uninstall")
         self.assertEqual(self.registry.read_text(), self.HEADER)
 
     def test_invalid_manifest_cannot_authorize_removal(self):
-        self.install()
+        self.cli("install")
         data = json.loads(self.manifest.read_text())
         data["override_key"] = r"HKCU\Software\Wine\DllOverrides"
         self.manifest.write_text(json.dumps(data))
         before = self.state()
-        self.assertIn("清单无效", self.install("--uninstall", fail=True))
+        self.assertIn("清单无效", self.cli("uninstall", fail=True))
         self.assertEqual(self.state(), before)
 
 
@@ -247,8 +262,8 @@ class ReadOnlyTests(unittest.TestCase):
             actual = WineRegistry(wine, env).get()
             self.assertEqual(actual, saved_override(DEFAULT_PREFIX))
             for target, options in targets.items():
-                for mode in ("--status", "--dry-run"):
-                    args = (sys.executable, ROOT / "install.py", mode, *options)
+                for command in (("status",), ("install", "--dry-run")):
+                    args = (CLI, *command, *options)
                     if installed and installed != target:
                         # One prefix owns one target. Verify the conflict, then exercise
                         # the other executable with the isolated registry snapshot.
@@ -259,7 +274,7 @@ class ReadOnlyTests(unittest.TestCase):
                     report = execute(*args)
                     self.assertIn(str(target), report)
                     self.assertIn(f"{OVERRIDE_KEY}  winmm = {actual!r}", report)
-                    if mode == "--dry-run":
+                    if "--dry-run" in command:
                         self.assertIn("只读预演", report)
                         self.assertIn(OVERRIDE, report)
         self.assertEqual(snapshot(paths), before)
